@@ -1,0 +1,39 @@
+{
+  // --- Formatting & Linting ---
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit",
+    "source.organizeImports": "explicit"
+  },
+
+  // --- Tailwind CSS Support ---
+  "tailwindCSS.includeLanguages": {
+    "typescript": "javascript",
+    "typescriptreact": "javascript"
+  },
+  "editor.classAttributes": ["className", "class"],
+
+  // --- Explorer & Navigation (FSD Friendly) ---
+  "explorer.compactFolders": false, // Helps visualize deep FSD layers like entities/manifold/model
+  "workbench.editor.enablePreview": false, // Keeps files open when reviewing multiple layers
+
+  // --- TypeScript & Performance ---
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.tsdk.promptToUseWorkspaceVersion": true,
+  "js/ts.preferences.importModuleSpecifier": "non-relative", // Favors your @/* aliases
+
+  // --- File Nesting (Clean Explorer) ---
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.patterns": {
+    "package.json": "package-lock.json, yarn.lock, pnpm-lock.yaml, .prettierrc, .eslintrc.json, eslint.config.mjs",
+    "next.config.ts": "next-env.d.ts, tsconfig.json, postcss.config.mjs, tailwind.config.ts",
+    ".gitignore": ".gitattributes, .env, .env.*"
+  },
+
+  // --- Exclude Build Artifacts ---
+  "files.exclude": {
+    "**/.next": true,
+    "**/node_modules": true
+  }
+}
