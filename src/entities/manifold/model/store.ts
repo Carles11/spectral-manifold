@@ -4,10 +4,11 @@ import { create } from "zustand";
 
 export type VisualMode =
   | "GRAPH"
+  | "SPECTRAL GALAXY"
   | "PUPPET"
   | "THREE_BASE"
   | "SOLDIER"
-  | "TORSO"
+  // | "TORSO"
   | "MULTIPLE"
   | "CSG"
   | "DYNAMIC_POINTS"
@@ -29,7 +30,7 @@ interface ManifoldState {
 
 export const useManifoldStore = create<ManifoldState>((set) => ({
   frames: [],
-  visualMode: "GRAPH",
+  visualMode: "SPECTRAL GALAXY",
   sensitivity: 1.8,
   decay: 0.7,
 

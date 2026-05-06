@@ -7,13 +7,13 @@ import { useCallback, useState } from "react";
 
 // Performer Imports
 import { DanceMode } from "@/features/visualizer-modes/DanceMode";
+import { GalaxyMode } from "@/features/visualizer-modes/GalaxyMode";
 import { KinectPerformer } from "@/features/visualizer-modes/KinectPerformer";
 import { MD2CharacterPerformer } from "@/features/visualizer-modes/MD2Performer";
 import { MultipleSoldierPerformer } from "@/features/visualizer-modes/MultipleSoldierPerformer";
 import { SpectrumGraph } from "@/features/visualizer-modes/SpectrumGraph";
 import { ThreeDanceMode } from "@/features/visualizer-modes/ThreeDanceMode";
 import { ThreeModelPerformer } from "@/features/visualizer-modes/ThreeModelPerformer";
-import { TorsoPerformer } from "@/features/visualizer-modes/TorsoPerformer";
 import { WebcamMorphPerformer } from "@/features/visualizer-modes/WebcamMorphPerformer";
 import { SignalHUD } from "@/widgets/SignalHUD";
 
@@ -56,12 +56,13 @@ export default function VJPlatform() {
           {/* 1. The Stage */}
           <div className="w-full h-full z-0">
             {visualMode === "GRAPH" && <SpectrumGraph />}
+            {visualMode === "SPECTRAL GALAXY" && <GalaxyMode />}
             {visualMode === "PUPPET" && <DanceMode />}
             {visualMode === "THREE_BASE" && <ThreeDanceMode />}
             {visualMode === "SOLDIER" && (
               <ThreeModelPerformer modelUrl="https://threejs.org/examples/models/gltf/Soldier.glb" />
             )}
-            {visualMode === "TORSO" && <TorsoPerformer />}
+            {/* {visualMode === "TORSO" && <TorsoPerformer />} */}
             {visualMode === "MULTIPLE" && <MultipleSoldierPerformer />}
             {visualMode === "KINECT" && <KinectPerformer />}
             {visualMode === "MD2_CHARACTER" && <MD2CharacterPerformer />}
@@ -77,11 +78,12 @@ export default function VJPlatform() {
             <div className="flex flex-wrap justify-center gap-2 p-2 bg-black/40 backdrop-blur-md rounded-lg border border-white/5 pointer-events-auto">
               {(
                 [
+                  "SPECTRAL GALAXY",
                   "GRAPH",
                   "PUPPET",
                   "THREE_BASE",
                   "SOLDIER",
-                  "TORSO",
+                  // "TORSO",
                   "MULTIPLE",
                   "KINECT",
                   "MD2_CHARACTER",

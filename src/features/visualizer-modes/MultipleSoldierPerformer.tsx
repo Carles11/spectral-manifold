@@ -8,57 +8,86 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 export const MultipleSoldierPerformer = () => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
+
+  // Physics for the two Neural Dance specialists (Soldiers 0 and 3)
+  const phys0 = useRef({ velocityY: 0, posY: 0 });
+  const phys3 = useRef({ velocityY: 0, posY: 0 });
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    containerRef.current.innerHTML = "";
+    if (!canvasContainerRef.current) return;
+    canvasContainerRef.current.innerHTML = "";
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(
-      75,
+      35,
       window.innerWidth / window.innerHeight,
       0.1,
       1000,
     );
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    containerRef.current.appendChild(renderer.domElement);
+    canvasContainerRef.current.appendChild(renderer.domElement);
 
-    const light = new THREE.DirectionalLight(0xffffff, 2);
-    light.position.set(5, 10, 7.5);
-    scene.add(light, new THREE.AmbientLight(0x404040));
-    scene.add(new THREE.GridHelper(40, 40, 0x444444, 0x222222));
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 2.5);
+    directionalLight.position.set(5, 10, 7.5);
+    scene.add(ambientLight, directionalLight);
 
-    camera.position.set(0, 8, 20); // Higher and further back for the army view
+    // Grid lower and wider
+    const grid = new THREE.GridHelper(50, 20, 0x333333, 0x111111);
+    grid.position.y = -2;
+    scene.add(grid);
+
+    // Camera focused higher up to match the elevated soldiers
+    camera.position.set(0, 3, 15);
+    camera.lookAt(0, 4, 0);
+
     const clock = new THREE.Clock();
-
-    const mixers: THREE.AnimationMixer[] = [];
-    const soldiers: THREE.Object3D[] = [];
+    const soldiers: any[] = [];
 
     const loader = new GLTFLoader();
     loader.load(
       "https://threejs.org/examples/models/gltf/Soldier.glb",
       (gltf) => {
         const baseModel = gltf.scene;
-        const spacing = 5;
+        const spacing = 8;
 
-        // Create a 3x3 Grid
-        for (let i = 0; i < 3; i++) {
-          for (let j = 0; j < 3; j++) {
-            const clone = SkeletonUtils.clone(baseModel);
-            clone.position.set((i - 1) * spacing, 0, (j - 1) * spacing);
-            clone.rotation.y = Math.PI;
-            scene.add(clone);
+        for (let i = 0; i < 4; i++) {
+          const clone = SkeletonUtils.clone(baseModel) as THREE.Group;
 
-            const mixer = new THREE.AnimationMixer(clone);
-            const action = mixer.clipAction(gltf.animations[3]); // Walk
-            action.play();
+          const x = (i % 2 === 0 ? -1 : 1) * (spacing / 2);
+          const z = (i < 2 ? 1 : -1) * (spacing / 2);
 
-            mixers.push(mixer);
-            soldiers.push(clone);
-          }
+          // Soldiers are moved up (y: 2) as requested
+          clone.position.set(x, 2, z);
+          clone.rotation.y = Math.PI;
+          scene.add(clone);
+
+          const mixer = new THREE.AnimationMixer(clone);
+          const actions = {
+            idle: mixer.clipAction(gltf.animations[0]),
+            run: mixer.clipAction(gltf.animations[1]),
+            walk: mixer.clipAction(gltf.animations[3]),
+          };
+
+          let headBone: THREE.Object3D | null = null;
+          clone.traverse((child) => {
+            if (
+              (child as THREE.Bone).isBone &&
+              child.name.toLowerCase().includes("head")
+            )
+              headBone = child;
+          });
+
+          Object.values(actions).forEach((a) => {
+            a.play();
+            a.setEffectiveWeight(0);
+          });
+          soldiers.push({ model: clone, mixer, actions, headBone });
         }
       },
     );
@@ -68,28 +97,56 @@ export const MultipleSoldierPerformer = () => {
       const f = state.frames[state.frames.length - 1];
       const delta = clock.getDelta();
 
-      if (f && mixers.length > 0) {
+      if (f && soldiers.length === 4) {
         const energy = f.energy * state.sensitivity;
+        const baseScale = 1.6 + energy * 0.25; // Massive soldiers
 
-        mixers.forEach((mixer, index) => {
-          // Map different MFCC bands to different soldiers for variety
-          const bandValue = Math.abs(f.mfcc[index % 12] || 0);
-          mixer.timeScale = 0.4 + energy * 1.2 + bandValue * 0.05;
-          mixer.update(delta);
+        soldiers.forEach((s, idx) => {
+          s.model.scale.setScalar(baseScale);
+          const baseHeight = 2;
+
+          if (idx === 0 || idx === 3) {
+            // --- NEURAL DANCE A (0) & B (3) ---
+            const p = idx === 0 ? phys0.current : phys3.current;
+            const trigger = idx === 0 ? 0.92 : 0.88; // Staggered jumping
+
+            if (energy > trigger && p.posY <= 0) p.velocityY = 0.15;
+            p.posY += p.velocityY;
+            p.velocityY -= 0.01;
+            if (p.posY <= 0) {
+              p.posY = 0;
+              p.velocityY = 0;
+            }
+
+            s.model.position.y = baseHeight + p.posY;
+            s.actions.idle.setEffectiveWeight(Math.max(0, 1 - energy * 2));
+            s.actions.walk.setEffectiveWeight(
+              energy < 0.5 ? energy * 2 : 1 - (energy - 0.5) * 2,
+            );
+            s.actions.run.setEffectiveWeight(Math.max(0, (energy - 0.5) * 2));
+            s.mixer.timeScale = 0.8 + energy * 1.8;
+            if (s.headBone) s.headBone.rotation.x = -0.2 + energy * 0.9;
+          } else if (idx === 1) {
+            // --- VELOCITY RUN ---
+            s.actions.run.setEffectiveWeight(1);
+            s.mixer.timeScale = 0.5 + energy * 2.5;
+            s.model.position.y = baseHeight;
+          } else if (idx === 2) {
+            // --- LINEAR WALK ---
+            s.actions.walk.setEffectiveWeight(1);
+            s.mixer.timeScale = 0.6 + energy * 2.0;
+            s.model.position.y = baseHeight;
+          }
+
+          s.mixer.update(delta);
         });
-
-        // Slight group pulse on the beat
-        const groupScale = 1 + energy * 0.1;
-        soldiers.forEach((s) =>
-          s.scale.set(groupScale, groupScale, groupScale),
-        );
       }
 
       renderer.render(scene, camera);
-      requestAnimationFrame(animate);
+      animId = requestAnimationFrame(animate);
     };
 
-    const animId = requestAnimationFrame(animate);
+    let animId = requestAnimationFrame(animate);
 
     const handleResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
@@ -102,13 +159,21 @@ export const MultipleSoldierPerformer = () => {
       window.removeEventListener("resize", handleResize);
       cancelAnimationFrame(animId);
       renderer.dispose();
-      renderer.forceContextLoss();
       scene.clear();
-      if (containerRef.current) {
-        containerRef.current.innerHTML = "";
-      }
     };
   }, []);
 
-  return <div ref={containerRef} className="w-full h-full" />;
+  return (
+    <div
+      ref={containerRef}
+      className="w-full h-screen bg-black relative overflow-hidden"
+    >
+      <div ref={canvasContainerRef} className="w-full h-full" />
+
+      {/* Clean HUD - Minimalist tracking */}
+      <div className="absolute top-48 left-6 text-[8px] text-cyan-500/40 uppercase tracking-[0.4em] font-mono select-none">
+        Protocol Formation // Zero Legend HUD
+      </div>
+    </div>
+  );
 };
