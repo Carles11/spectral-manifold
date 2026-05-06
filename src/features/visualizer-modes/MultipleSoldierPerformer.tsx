@@ -47,7 +47,17 @@ export const MultipleSoldierPerformer = () => {
     camera.lookAt(0, 4, 0);
 
     const clock = new THREE.Clock();
-    const soldiers: any[] = [];
+    interface Soldier {
+      model: THREE.Group;
+      mixer: THREE.AnimationMixer;
+      actions: {
+        idle: THREE.AnimationAction;
+        run: THREE.AnimationAction;
+        walk: THREE.AnimationAction;
+      };
+      headBone: THREE.Object3D | null;
+    }
+    const soldiers: Soldier[] = [];
 
     const loader = new GLTFLoader();
     loader.load(
