@@ -33,33 +33,29 @@ export const ThreeModelPerformer = ({ modelUrl }: { modelUrl: string }) => {
       1000,
     );
 
-    // --- RENDERER: Punchy & Raw ---
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     canvasContainerRef.current.appendChild(renderer.domElement);
 
-    // --- LIGHTING: High Intensity Protocol ---
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
     scene.add(ambientLight);
 
-    // Main Sunlight
     const directionalLight = new THREE.DirectionalLight(0xffffff, 2.5);
     directionalLight.position.set(5, 10, 7.5);
     scene.add(directionalLight);
 
-    // NEW: Ultra-high intensity Stage Light for the "Performer" colors
     const stageLight = new THREE.PointLight(0xffffff, 0, 100);
     stageLight.position.set(0, 5, 5);
     scene.add(stageLight);
 
-    // Backlight for rim-lighting (makes him pop from background)
     const rimLight = new THREE.PointLight(0x00ffff, 0, 50);
     rimLight.position.set(0, 2, -5);
     scene.add(rimLight);
 
     const grid = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
+    grid.position.y = -1; // Slightly lower grid
     scene.add(grid);
 
     camera.position.set(0, 1.5, 5);
@@ -107,9 +103,10 @@ export const ThreeModelPerformer = ({ modelUrl }: { modelUrl: string }) => {
 
         actions.forEach((a) => a.setEffectiveWeight(0));
 
-        // --- PROTOCOL LOGIC ---
+        // Lift model base height slightly
+        const baseHeight = 0.5;
+
         if (mode === "NEURAL_DANCE") {
-          // Jumping & Headbanging
           if (energy > 0.92 && posY.current <= 0) velocityY.current = 0.14;
           posY.current += velocityY.current;
           velocityY.current -= 0.01;
@@ -117,9 +114,8 @@ export const ThreeModelPerformer = ({ modelUrl }: { modelUrl: string }) => {
             posY.current = 0;
             velocityY.current = 0;
           }
-          model.position.y = posY.current;
+          model.position.y = baseHeight + posY.current;
 
-          // Blend Idle, Walk, Run
           if (actions[0]) actions[0].setEffectiveWeight(Math.max(0, 1 - e * 2));
           if (actions[3])
             actions[3].setEffectiveWeight(e < 0.5 ? e * 2 : 1 - (e - 0.5) * 2);
@@ -129,12 +125,11 @@ export const ThreeModelPerformer = ({ modelUrl }: { modelUrl: string }) => {
           mixer.timeScale = 0.7 + e * 1.6;
           if (headBone) headBone.rotation.x = -0.2 + e * 0.9;
 
-          // CRANKED LIGHTS: Multi-point colored strobe
           const hue = (f.centroid / 7000) % 1;
           stageLight.color.setHSL(hue, 1, 0.5);
-          stageLight.intensity = 80 * e; // Massive boost
+          stageLight.intensity = 80 * e;
 
-          rimLight.color.setHSL((hue + 0.5) % 1, 1, 0.5); // Complementary rim light
+          rimLight.color.setHSL((hue + 0.5) % 1, 1, 0.5);
           rimLight.intensity = 40 * e;
         } else if (mode === "IDLE") {
           if (actions[0]) actions[0].setEffectiveWeight(1);
@@ -142,12 +137,11 @@ export const ThreeModelPerformer = ({ modelUrl }: { modelUrl: string }) => {
           if (headBone)
             headBone.rotation.y =
               Math.sin(Date.now() * 0.001) * 0.2 + (f.centroid - 2000) / 4000;
-          model.position.set(0, 0, 0);
+          model.position.set(0, baseHeight, 0);
           stageLight.intensity = 0;
           rimLight.intensity = 0;
         } else {
-          // Manual Walk/Run
-          model.position.set(0, 0, 0);
+          model.position.set(0, baseHeight, 0);
           if (headBone) headBone.rotation.x = 0;
           stageLight.intensity = 0;
           rimLight.intensity = 0;
@@ -189,35 +183,48 @@ export const ThreeModelPerformer = ({ modelUrl }: { modelUrl: string }) => {
     >
       <div ref={canvasContainerRef} className="w-full h-full" />
 
-      {/* THE UPDATED 4-MODE BEHAVIOR RACK */}
-      <div className="absolute top-48 left-6 z-[9999] flex flex-col gap-1 bg-zinc-950/90 p-3 rounded-lg border border-white/10 backdrop-blur-xl min-w-[150px] shadow-2xl">
+      {/* THE RESPONSIVE BEHAVIOR RACK (No z-index) */}
+      <div
+        className={`
+        absolute flex flex-col gap-1 bg-zinc-950/90 p-3 rounded-lg border border-white/10 backdrop-blur-xl shadow-2xl transition-all
+        
+        /* MOBILE: Top-left, below potential status bar, vertical column */
+        top-6 left-4 w-auto min-w-[120px]
+        
+        /* DESKTOP: Mid-left, vertical column */
+        md:top-48 md:left-6 md:min-w-[150px]
+      `}
+      >
         <div className="px-2 pb-2 text-[8px] text-zinc-500 uppercase tracking-[0.3em] font-bold border-b border-white/5 mb-2">
-          Soldier Protocols
+          Protocols
         </div>
+
         <button
           onClick={() => setBehavior("IDLE")}
-          className={`px-3 py-1.5 rounded text-[9px] uppercase tracking-wider text-left transition-all ${behavior === "IDLE" ? "bg-white text-black font-bold" : "text-white/40 hover:text-white hover:bg-white/5"}`}
+          className={`px-3 py-1.5 rounded text-[10px] uppercase tracking-wider text-left transition-all ${behavior === "IDLE" ? "bg-white text-black font-bold" : "text-white/40 hover:text-white"}`}
         >
-          01. Idle State
+          Idle
         </button>
+
         <button
           onClick={() => setBehavior("WALK")}
-          className={`px-3 py-1.5 rounded text-[9px] uppercase tracking-wider text-left transition-all ${behavior === "WALK" ? "bg-white text-black font-bold" : "text-white/40 hover:text-white hover:bg-white/5"}`}
+          className={`px-3 py-1.5 rounded text-[10px] uppercase tracking-wider text-left transition-all ${behavior === "WALK" ? "bg-white text-black font-bold" : "text-white/40 hover:text-white"}`}
         >
-          02. Linear Walk
+          Walk
         </button>
+
         <button
           onClick={() => setBehavior("RUN")}
-          className={`px-3 py-1.5 rounded text-[9px] uppercase tracking-wider text-left transition-all ${behavior === "RUN" ? "bg-white text-black font-bold" : "text-white/40 hover:text-white hover:bg-white/5"}`}
+          className={`px-3 py-1.5 rounded text-[10px] uppercase tracking-wider text-left transition-all ${behavior === "RUN" ? "bg-white text-black font-bold" : "text-white/40 hover:text-white"}`}
         >
-          03. Velocity Run
+          Run
         </button>
-        <div className="my-1 border-t border-white/5" />
+
         <button
           onClick={() => setBehavior("NEURAL_DANCE")}
-          className={`px-3 py-2 rounded text-[9px] uppercase tracking-wider text-left transition-all ${behavior === "NEURAL_DANCE" ? "bg-cyan-500 text-black font-bold shadow-[0_0_15px_rgba(6,182,212,0.3)]" : "text-white/40 hover:text-white hover:bg-white/5"}`}
+          className={`px-3 py-2 rounded text-[10px] uppercase tracking-wider text-left transition-all ${behavior === "NEURAL_DANCE" ? "bg-cyan-500 text-black font-bold shadow-[0_0_15px_rgba(6,182,212,0.3)]" : "text-white/40 hover:text-white"}`}
         >
-          04. Neural Dance
+          Dance
         </button>
       </div>
     </div>
